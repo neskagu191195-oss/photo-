@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PrimeTV — Android TV 4K</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Глубокий ночной фон как на скриншотах PrimeTV */
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 30% 10%, #161d38 0%, #0d1122 65%, #090c18 100%);
+            color: #ffffff;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* Карточка категории / канала */
+        .prime-card {
+            background: linear-gradient(145deg, rgba(28, 36, 68, 0.85) 0%, rgba(18, 24, 46, 0.92) 100%);
+            border: 1.5px solid rgba(255, 255, 255, 0.08);
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+            outline: none;
+        }
+
+        .prime-card:hover {
+            border-color: rgba(243, 200, 107, 0.45);
+            background: linear-gradient(145deg, rgba(35, 45, 84, 0.92) 0%, rgba(22, 29, 56, 0.96) 100%);
+        }
+
+        /* Выделение избранных каналов мягкой бирюзово-фиолетовой рамкой */
+        /* Выделение избранных каналов только рамкой */
+        .prime-card.is-favorite {
+            border-color: rgba(129, 140, 248, 0.72);
+            box-shadow: none;
+        }
+
+        /* Фирменный мягкий золотистый фокус Android TV */
+        .focusable:focus, .focusable.is-focused {
+            border-color: #f3c86b !important;
+            box-shadow: 0 0 0 1px rgba(243, 200, 107, 0.6), 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 0 24px rgba(243, 200, 107, 0.08);
+            transform: scale(1.018);
+            z-index: 20;
+        }
+
+        /* Градиентный прогресс-бар (голубой -> сиреневый -> золотой) */
+        .prime-progress-fill {
+            background: linear-gradient(90deg, #60c5f1 0%, #a87ffb 55%, #f3c86b 100%);
+        }
+
+        /* Скрытие полос прокрутки */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Мягкое свечение гирлянд и фона в баннере */
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 0.75; }
+            50% { opacity: 1; }
+        }
+        .garland-dot {
+            animation: pulseGlow 2.8s infinite ease-in-out;
+        }
+
+        /* Анимация загрузки потока канала */
+        @keyframes spinRing {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        @keyframes shimmerBar {
+            0% { transform: translateX(-110%); }
+            100% { transform: translateX(260%); }
+        }
+        .stream-spinner {
+            animation: spinRing 0.9s linear infinite;
+        }
+        .stream-shimmer {
+            animation: shimmerBar 1.4s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col">
+
+    <!-- ===================================================================== -->
+    <!-- ЭКРАН 1: ГЛАВНАЯ СТРАНИЦА (БАННЕР + ПАПКИ КАТЕГОРИЙ)                  -->
+    <!-- ===================================================================== -->
+    <section id="screen-folders" class="h-full w-full overflow-y-auto no-scrollbar px-2 sm:px-3 py-3 sm:py-4">
+        <div class="flex flex-col gap-4 pb-3">
+        
+        <!-- Верхний атмосферный баннер (прокручивается вместе со списком категорий) -->
+        <div class="relative w-full h-56 md:h-64 rounded-2xl overflow-hidden border border-white/10 shadow-2xl shrink-0 bg-[#14192e]">
+            <!-- Художественная SVG-сцена уютной комнаты с ёлкой, ТВ, попкорном и котёнком -->
+            <svg viewBox="0 0 1400 320" preserveAspectRatio="xMidYMid slice" class="absolute inset-0 w-full h-full">
+                <defs>
+                    <linearGradient id="roomBg" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#1b213b"/>
+                        <stop offset="50%" stop-color="#27243d"/>
+                        <stop offset="100%" stop-color="#14182b"/>
+                    </linearGradient>
+                    <radialGradient id="warmLamp" cx="0.32" cy="0.35" r="0.45">
+                        <stop offset="0%" stop-color="#ffbe55" stop-opacity="0.42"/>
+                        <stop offset="100%" stop-color="#ffbe55" stop-opacity="0"/>
+                    </radialGradient>
+                    <linearGradient id="tvScreen" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#19335a"/>
+                        <stop offset="65%" stop-color="#3a5078"/>
+                        <stop offset="100%" stop-color="#d8e6f8"/>
+                    </linearGradient>
+                    <linearGradient id="blanketGrad" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#1e273d"/>
+                        <stop offset="50%" stop-color="#2d3a59"/>
+                        <stop offset="100%" stop-color="#192136"/>
+                    </linearGradient>
+                    <linearGradient id="bottomFade" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#0d1122" stop-opacity="0"/>
+                        <stop offset="100%" stop-color="#0d1122" stop-opacity="0.72"/>
+                    </linearGradient>
+                </defs>
+
+                <!-- Фон комнаты -->
+                <rect width="1400" height="320" fill="url(#roomBg)"/>
+                <rect width="1400" height="320" fill="url(#warmLamp)"/>
+
+                <!-- Левое окно со снегом -->
+                <rect x="20" y="15" width="95" height="220" rx="6" fill="#233759" stroke="#3a4566" stroke-width="4"/>
+                <line x1="67" y1="15" x2="67" y2="235" stroke="#3a4566" stroke-width="3"/>
+                <line x1="20" y1="125" x2="115" y2="125" stroke="#3a4566" stroke-width="3"/>
+
+                <!-- Новогодняя ёлка слева -->
+                <g transform="translate(115, 18)">
+                    <polygon points="85,10 25,95 145,95" fill="#18422e"/>
+                    <polygon points="85,55 15,155 155,155" fill="#1d4f37"/>
+                    <polygon points="85,105 5,225 165,225" fill="#143827"/>
+                    <!-- Огоньки и шары на ёлке -->
+                    <circle cx="85" cy="12" r="7" fill="#ffd166"/>
+                    <circle cx="65" cy="70" r="5" fill="#ef476f"/>
+                    <circle cx="105" cy="80" r="5" fill="#ffd166"/>
+                    <circle cx="50" cy="130" r="6" fill="#06d6a0"/>
+                    <circle cx="95" cy="125" r="5" fill="#ef476f"/>
+                    <circle cx="120" cy="142" r="5" fill="#ffd166"/>
+                    <circle cx="40" cy="190" r="6" fill="#ffd166"/>
+                    <circle cx="85" cy="185" r="6" fill="#ef476f"/>
+                    <circle cx="130" cy="195" r="6" fill="#118ab2"/>
+                </g>
+
+                <!-- Диван и торшер на заднем плане -->
+                <rect x="330" y="145" width="210" height="75" rx="14" fill="#463e47"/>
+                <rect x="345" y="165" width="180" height="55" rx="8" fill="#594f5a"/>
+                <rect x="395" y="65" width="42" height="32" rx="4" fill="#ffcf70" opacity="0.85"/>
+                <line x1="416" y1="97" x2="416" y2="170" stroke="#786b68" stroke-width="3"/>
+
+                <!-- Центральный телевизор на стене -->
+                <g transform="translate(605, 36)">
+                    <!-- Хвойная гирлянда вокруг ТВ -->
+                    <rect x="-10" y="-10" width="330" height="190" rx="14" fill="none" stroke="#1e523a" stroke-width="12"/>
+                    <!-- Экран ТВ -->
+                    <rect x="0" y="0" width="310" height="170" rx="8" fill="url(#tvScreen)" stroke="#0b0e17" stroke-width="5"/>
+                    <!-- Зимний город и салют внутри ТВ -->
+                    <circle cx="70" cy="45" r="22" fill="none" stroke="#ffd166" stroke-width="1.5" stroke-dasharray="3 4"/>
+                    <circle cx="145" cy="35" r="16" fill="none" stroke="#ff758f" stroke-width="1.5" stroke-dasharray="2 4"/>
+                    <polygon points="245,45 220,130 270,130" fill="#1b4d38"/>
+                    <circle cx="245" cy="45" r="4" fill="#ffd166"/>
+                    <rect x="25" y="95" width="45" height="45" fill="#2c3e66"/>
+                    <rect x="78" y="85" width="50" height="55" fill="#223152"/>
+                    <rect x="35" y="108" width="8" height="10" fill="#ffd166"/>
+                    <rect x="50" y="108" width="8" height="10" fill="#ffd166"/>
+                    <rect x="90" y="100" width="8" height="10" fill="#ffd166"/>
+                    <rect x="108" y="100" width="8" height="10" fill="#ffd166"/>
+                    <rect x="0" y="135" width="310" height="35" fill="#e6f0fa"/>
+                </g>
+
+                <!-- Журнальный столик со свечами слева внизу -->
+                <g transform="translate(275, 200)">
+                    <ellipse cx="110" cy="65" rx="135" ry="28" fill="#5e4334"/>
+                    <rect x="40" y="22" width="14" height="34" rx="3" fill="#f7ede2"/>
+                    <ellipse cx="47" cy="17" rx="3" ry="6" fill="#ffb703"/>
+                    <rect x="64" y="14" width="16" height="42" rx="3" fill="#d62828"/>
+                    <ellipse cx="72" cy="9" rx="3" ry="6" fill="#ffb703"/>
+                    <!-- Мандарины -->
+                    <circle cx="115" cy="52" r="9" fill="#fb8500"/>
+                    <circle cx="133" cy="54" r="8" fill="#fb8500"/>
+                </g>
+
+                <!-- Тёплый вязаный плед на переднем плане справа -->
+                <path d="M 380,320 Q 560,210 780,225 Q 1050,195 1400,235 L 1400,320 Z" fill="url(#blanketGrad)"/>
+                <path d="M 450,320 Q 650,245 880,260 Q 1120,240 1400,275 L 1400,320 Z" fill="#171f33" opacity="0.6"/>
+
+                <!-- Миска с попкорном -->
+                <g transform="translate(945, 165)">
+                    <path d="M 10,45 Q 65,105 120,45 Z" fill="#1e2436" stroke="#37415c" stroke-width="2"/>
+                    <circle cx="35" cy="40" r="11" fill="#fff3b0"/>
+                    <circle cx="52" cy="34" r="12" fill="#ffe66d"/>
+                    <circle cx="70" cy="35" r="12" fill="#fff3b0"/>
+                    <circle cx="88" cy="40" r="11" fill="#ffe66d"/>
+                    <circle cx="62" cy="44" r="11" fill="#ffd166"/>
+                </g>
+
+                <!-- Уютный котёнок в новогоднем колпаке справа -->
+                <g transform="translate(1155, 70)">
+                    <!-- Уши -->
+                    <polygon points="35,75 20,22 72,52" fill="#9c7a5b"/>
+                    <polygon points="135,58 175,18 168,78" fill="#9c7a5b"/>
+                    <!-- Голова -->
+                    <ellipse cx="105" cy="105" rx="76" ry="65" fill="#b59272"/>
+                    <!-- Полоски табби -->
+                    <path d="M 75,55 Q 105,68 135,55" fill="none" stroke="#4a3728" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M 35,98 L 58,102 M 35,112 L 58,112" stroke="#4a3728" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M 152,102 L 175,98 M 152,112 L 175,112" stroke="#4a3728" stroke-width="3.5" stroke-linecap="round"/>
+                    <!-- Новогодний колпак -->
+                    <path d="M 48,56 Q 92,0 148,48 Z" fill="#d62828"/>
+                    <rect x="44" y="48" width="106" height="14" rx="7" fill="#f8f9fa"/>
+                    <circle cx="152" cy="48" r="11" fill="#f8f9fa"/>
+                    <!-- Большие выразительные глаза -->
+                    <circle cx="75" cy="102" r="17" fill="#1b263b"/>
+                    <circle cx="132" cy="102" r="17" fill="#1b263b"/>
+                    <circle cx="70" cy="96" r="5.5" fill="#ffffff"/>
+                    <circle cx="127" cy="96" r="5.5" fill="#ffffff"/>
+                    <!-- Носик и мордочка -->
+                    <ellipse cx="103" cy="128" rx="34" ry="24" fill="#f5ebe0"/>
+                    <polygon points="97,118 109,118 103,125" fill="#e5989b"/>
+                    <path d="M 93,131 Q 103,139 113,131" fill="none" stroke="#5c4738" stroke-width="2.5" stroke-linecap="round"/>
+                    <!-- Лапка на пледе -->
+                    <ellipse cx="52" cy="168" rx="34" ry="18" fill="#d5bdaf"/>
+                </g>
+
+                <!-- Разноцветная гирлянда по периметру баннера -->
+                <g class="garland-dot">
+                    <circle cx="90" cy="14" r="4" fill="#ff595e"/>
+                    <circle cx="210" cy="18" r="4" fill="#ffca3a"/>
+                    <circle cx="340" cy="14" r="4" fill="#8ac926"/>
+                    <circle cx="480" cy="19" r="4" fill="#1982c4"/>
+                    <circle cx="620" cy="14" r="4" fill="#ff595e"/>
+                    <circle cx="780" cy="18" r="4" fill="#ffca3a"/>
+                    <circle cx="930" cy="14" r="4" fill="#8ac926"/>
+                    <circle cx="1080" cy="19" r="4" fill="#1982c4"/>
+                    <circle cx="1230" cy="14" r="4" fill="#ff595e"/>
+
+                    <circle cx="320" cy="304" r="4" fill="#1982c4"/>
+                    <circle cx="460" cy="306" r="4" fill="#ffca3a"/>
+                    <circle cx="610" cy="304" r="4" fill="#ff595e"/>
+                    <circle cx="760" cy="306" r="4" fill="#8ac926"/>
+                    <circle cx="910" cy="304" r="4" fill="#1982c4"/>
+                    <circle cx="1060" cy="306" r="4" fill="#ffca3a"/>
+                </g>
+
+                <rect width="1400" height="320" fill="url(#bottomFade)"/>
+            </svg>
+
+            <!-- Красивые часы в правом верхнем углу баннера -->
+            <div class="absolute top-4 right-5 z-10 flex items-center space-x-2.5 px-4 py-2 rounded-2xl bg-[#12172b]/80 backdrop-blur-md border border-white/15 shadow-lg">
+                <svg class="w-4 h-4 text-[#f3c86b]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path stroke-linecap="round" d="M12 7v5l3 2"/>
+                </svg>
+                <span id="banner-clock" class="text-base sm:text-lg font-extrabold text-white tracking-wider tabular-nums">09:44</span>
+            </div>
+
+            <!-- Элементы управления поверх баннера (как на 1-м скриншоте) -->
+            <div class="absolute bottom-4 left-5 right-5 flex items-center justify-between z-10">
+                <!-- Переключатель плейлистов IDC / Плейлист M3U -->
+                <div class="flex items-center bg-[#12172b]/85 backdrop-blur-md p-1 rounded-full border border-white/15 shadow-lg">
+                    <button data-playlist="idc" class="focusable playlist-pill px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition">
+                        IDC
+                    </button>
+                    <button data-playlist="m3u" class="focusable playlist-pill px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-[#f3c86b] text-[#141829] shadow transition">
+                        Плейлист M3U
+                    </button>
+                </div>
+
+                <!-- Бейдж общего количества каналов справа внизу -->
+                <div id="total-channels-badge" class="px-4 py-1.5 rounded-full bg-[#12172b]/85 backdrop-blur-md border border-white/15 text-xs sm:text-sm font-bold text-white shadow-lg">
+                    10 каналов
+                </div>
+            </div>
+        </div>
+
+        <!-- Сетка папок (категорий) 4x2 с фоновыми иллюстрациями -->
+        <div id="folders-grid" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <!-- Карточки категорий рендерятся из JS -->
+        </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ЭКРАН 2: СПИСОК КАНАЛОВ В ПАПКЕ (КАК НА 2-М СКРИНШОТЕ)                 -->
+    <!-- ===================================================================== -->
+    <section id="screen-channels" class="hidden h-full w-full flex flex-col px-2 sm:px-3 py-3 sm:py-4">
+        <!-- Верхняя шапка папки -->
+        <header class="flex items-center justify-between pb-4 mb-4 border-b border-white/10 shrink-0">
+            <div class="flex items-center space-x-4">
+                <button id="btn-back-to-folders" class="focusable w-10 h-10 rounded-full bg-[#1b2340] border border-white/15 flex items-center justify-center text-white hover:border-[#f3c86b] transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                    </svg>
+                </button>
+                <h1 id="category-title-header" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                    Недавно смотрели
+                </h1>
+                <span id="category-channels-badge" class="px-3.5 py-1 rounded-full bg-[#1c2444] border border-white/10 text-xs sm:text-sm font-semibold text-slate-300">
+                    3 канала
+                </span>
+            </div>
+
+            <div class="hidden sm:block text-xs text-slate-400">
+                Нажмите <span class="text-[#f3c86b] font-semibold">ОК</span> для запуска • <span class="text-[#f3c86b] font-semibold">Удерживайте ОК</span> — в избранное
+            </div>
+        </header>
+
+            <!-- Сетка карточек каналов -->
+        <div id="channels-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 overflow-y-auto no-scrollbar pb-3">
+            <!-- Карточки каналов рендерятся из JS -->
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ЭКРАН 3: ПЛЕЕР С ПРОГРАММОЙ И АРХИВОМ (КАК НА 3-М СКРИНШОТЕ)          -->
+    <!-- ===================================================================== -->
+    <section id="screen-player" class="hidden fixed inset-0 z-40 flex flex-col md:flex-row bg-[#0d1122]">
+        
+        <!-- ЛЕВАЯ ЧАСТЬ: ВИДЕООБЛАСТЬ И НИЖНИЙ КОНТРОЛЛЕР ПЛЕЕРА (68% ширины) -->
+        <div id="player-main-area" class="relative w-full md:w-[68%] h-full flex flex-col justify-between p-6 overflow-hidden" style="background: radial-gradient(circle at 45% 42%, #1d2649 0%, #10152b 65%, #0b0e1d 100%);">
+            
+            <!-- Верхняя строка внутри видеообласти -->
+            <div class="relative z-10 flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <button id="btn-player-back" class="focusable w-10 h-10 rounded-full bg-[#1a223f]/90 border border-white/15 flex items-center justify-center text-white hover:border-[#f3c86b]">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                        </svg>
+                    </button>
+                    <div id="player-clock" class="px-4 py-1.5 rounded-full bg-[#1a223f]/90 border border-white/10 text-base font-bold text-white tracking-wide tabular-nums">
+                        09:44
+                    </div>
+                    <span id="player-source-pill" class="px-3 py-1.5 rounded-full bg-[#1a223f]/90 border border-white/10 text-xs font-extrabold text-[#f3c86b] tracking-wider">
+                        M3U
+                    </span>
+                </div>
+
+                <div class="px-3.5 py-1.5 rounded-full bg-[#1a223f]/90 border border-white/10 flex items-center space-x-2 text-xs sm:text-sm font-bold text-white">
+                    <span class="w-2 h-2 rounded-full bg-[#f3c86b]"></span>
+                    <span id="player-live-pill-text">Прямой эфир</span>
+                </div>
+            </div>
+
+            <!-- Центральная фирменная плашка PrimeTV (как на 3-м скриншоте) + зона предпросмотра с переходом в полный экран -->
+            <!-- Центральная фирменная плашка PrimeTV (как на 3-м скриншоте) -->
+            <div class="relative z-10 my-auto flex flex-col items-center justify-center w-full">
+                <div class="px-8 py-6 rounded-2xl bg-[#19203c]/80 backdrop-blur-md border border-white/10 shadow-2xl flex flex-col items-center">
+                    <div class="flex items-center space-x-3.5 mb-3">
+                        <div class="relative w-10 h-10 rounded-xl bg-[#232d52] border border-[#f3c86b]/50 flex items-center justify-center text-[#f3c86b] shadow-inner">
+                            <!-- Кольцо загрузки потока -->
+                            <span id="player-loading-ring" class="stream-spinner absolute -inset-1 rounded-xl border-2 border-transparent border-t-[#f3c86b] border-r-[#60c5f1] opacity-0 transition-opacity duration-200 pointer-events-none"></span>
+                            <svg class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z"/>
+                            </svg>
+                        </div>
+                        <span class="text-3xl font-extrabold tracking-tight text-white">PrimeTV</span>
+                    </div>
+
+                    <!-- Фирменный градиентный индикатор загрузки под логотипом -->
+                    <div class="relative w-32 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                        <div id="player-loading-bar" class="stream-shimmer h-full w-1/2 prime-progress-fill rounded-full transition-opacity duration-200"></div>
+                    </div>
+                </div>
+                <p id="player-stream-subtitle" class="mt-3 text-xs text-slate-400 font-medium">
+                    Загрузка потока...
+                </p>
+
+                <!-- Иконка полного экрана по середине видеообласти при наведении -->
+                <button id="player-preview-stage" type="button" class="focusable group/fs mt-4 w-11 h-11 rounded-full bg-[#12172b]/80 hover:bg-[#1b2340] border border-white/15 hover:border-[#f3c86b] text-white hover:text-[#f3c86b] flex items-center justify-center opacity-0 focus:opacity-100 transition-all duration-200 shadow-xl cursor-pointer" title="Полноэкранный режим" aria-label="Полноэкранный режим">
+                    <svg id="preview-fs-expand-icon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+                    </svg>
+                    <svg id="preview-fs-collapse-icon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Нижняя панель управления плеером -->
+            <div class="relative z-10 w-full">
+                <!-- Информация о канале и передаче -->
+                <div class="flex items-end justify-between mb-3">
+                    <div class="flex items-center space-x-3.5 min-w-0">
+                        <div id="player-channel-logo" class="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-700 border border-white/15 flex flex-col items-center justify-center text-white font-black text-xs leading-tight shrink-0 shadow-lg">
+                            <span>4K</span>
+                            <span class="text-[9px] font-bold opacity-85">UHD</span>
+                        </div>
+                        <div class="min-w-0">
+                            <h2 id="player-channel-name" class="text-xl sm:text-2xl font-extrabold text-white truncate">
+                                Космо-Мульт 4K
+                            </h2>
+                            <p id="player-program-name" class="text-sm font-semibold text-[#f3c86b] truncate">
+                                Тайна третьей планеты
+                            </p>
+                        </div>
+                    </div>
+
+                    <div id="player-time-range-top" class="text-xs sm:text-sm font-semibold text-slate-300 shrink-0 ml-4">
+                        18:00 – 19:15
+                    </div>
+                </div>
+
+                <!-- Линия прогресса с золотым бегунком и временем по краям -->
+                <div class="flex items-center space-x-3 mb-4">
+                    <span id="player-time-start" class="text-xs font-bold text-[#f3c86b]">18:00</span>
+                    <div id="player-seekbar" class="relative flex-1 h-1.5 bg-white/15 rounded-full cursor-pointer group">
+                        <div id="player-seekbar-fill" class="h-full prime-progress-fill rounded-full" style="width: 66%;"></div>
+                        <div id="player-seekbar-thumb" class="w-3.5 h-3.5 rounded-full bg-[#f3c86b] shadow-md absolute top-1/2 -translate-y-1/2 -translate-x-1/2" style="left: 66%;"></div>
+                    </div>
+                    <span id="player-time-end" class="text-xs font-bold text-[#f3c86b]">19:15</span>
+                </div>
+
+                <!-- Ряд кнопок управления (как на 3-м фото) -->
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <!-- Левая группа: Пауза + Сначала -->
+                    <div class="flex items-center space-x-2.5">
+                        <button id="btn-play-pause" class="focusable w-11 h-11 rounded-full bg-[#f3c86b] text-[#121629] flex items-center justify-center shadow-lg hover:brightness-105 transition" title="Пауза / Пуск">
+                            <svg id="icon-pause" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M6 5h4v14H6zm8 0h4v14h-4z"/>
+                            </svg>
+                            <svg id="icon-play" class="w-5 h-5 hidden ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z"/>
+                            </svg>
+                        </button>
+
+                        <button id="btn-restart-program" class="focusable px-4 h-11 rounded-full bg-[#1b2340] border border-white/10 text-xs sm:text-sm font-semibold text-white flex items-center space-x-2 hover:border-[#f3c86b]">
+                            <svg class="w-4 h-4 text-[#f3c86b]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                            </svg>
+                            <span>Сначала</span>
+                        </button>
+                    </div>
+
+                    <!-- Правая группа: -15с, +15с, Список каналов, Избранное, На весь экран -->
+                    <div class="flex items-center space-x-2">
+                        <button id="btn-rewind-15" class="focusable px-3.5 h-10 rounded-full bg-[#1b2340] border border-white/10 text-xs font-bold text-slate-200 hover:border-[#f3c86b]">
+                            « 15с
+                        </button>
+                        <button id="btn-forward-15" class="focusable px-3.5 h-10 rounded-full bg-[#1b2340] border border-white/10 text-xs font-bold text-slate-200 hover:border-[#f3c86b]">
+                            15с »
+                        </button>
+                        <button id="btn-toggle-channels-drawer" class="focusable w-10 h-10 rounded-full bg-[#1b2340] border border-white/10 text-slate-200 flex items-center justify-center hover:border-[#f3c86b]" title="Список каналов">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+                            </svg>
+                        </button>
+                        <button id="btn-player-fav" class="focusable w-10 h-10 rounded-full bg-[#1b2340] border border-white/10 text-[#f472b6] flex items-center justify-center hover:border-[#f3c86b]" title="В избранное">
+                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                            </svg>
+                        </button>
+                        <button id="btn-fullscreen" class="focusable w-10 h-10 rounded-full bg-[#1b2340] border border-white/10 text-sky-400 flex items-center justify-center hover:border-[#f3c86b]" title="На весь экран">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ПРАВАЯ ЧАСТЬ: ПАНЕЛЬ ПРОГРАММЫ ПЕРЕДАЧ И АРХИВА (32% ширины) -->
+        <aside id="player-sidebar" class="w-full md:w-[32%] h-full bg-[#11162b] border-l border-white/10 flex flex-col">
+            <!-- Вкладки: Сегодня / Архив (и скрытый режим Каналы при нажатии на иконку списка) -->
+            <div class="grid grid-cols-2 border-b border-white/10 shrink-0">
+                <button id="tab-epg-today" class="focusable py-4 text-sm font-bold text-white border-b-2 border-[#f3c86b] transition">
+                    Сегодня
+                </button>
+                <button id="tab-epg-archive" class="focusable py-4 text-sm font-bold text-slate-400 hover:text-white border-b-2 border-transparent transition">
+                    Архив
+                </button>
+            </div>
+
+            <!-- Список передач / архива / каналов -->
+            <div id="sidebar-list" class="flex-1 overflow-y-auto no-scrollbar divide-y divide-white/5">
+                <!-- Строки рендерятся из JS -->
+            </div>
+        </aside>
+    </section>
+
+    <!-- Компактное уведомление для действий пульта -->
+    <div id="toast" class="fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-[#1a223f]/95 border border-[#f3c86b]/60 text-white px-5 py-2 rounded-full text-xs sm:text-sm font-semibold shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200">
+        Уведомление
+    </div>
+
+    <script>
+        /**
+         * ТЕМАТИЧЕСКИЕ SVG-ИЛЛЮСТРАЦИИ ДЛЯ КАРТОЧЕК КАТЕГОРИЙ (КАК НА 1-М СКРИНШОТЕ)
+         */
+        const categoryArtworks = {
+            all: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/4 opacity-80 pointer-events-none">
+                    <defs>
+                        <radialGradient id="allGlow" cx="0.72" cy="0.5" r="0.65">
+                            <stop offset="0%" stop-color="#6366f1" stop-opacity="0.32"/>
+                            <stop offset="100%" stop-color="#0d1122" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+                    <rect width="220" height="150" fill="url(#allGlow)"/>
+                    <rect x="115" y="25" width="44" height="32" rx="6" fill="#1e294b" stroke="#818cf8" stroke-width="1.5" stroke-opacity="0.5"/>
+                    <rect x="166" y="25" width="44" height="32" rx="6" fill="#1e294b" stroke="#60a5fa" stroke-width="1.5" stroke-opacity="0.5"/>
+                    <rect x="115" y="65" width="44" height="32" rx="6" fill="#1e294b" stroke="#f3c86b" stroke-width="1.5" stroke-opacity="0.45"/>
+                    <rect x="166" y="65" width="44" height="32" rx="6" fill="#1e294b" stroke="#a855f7" stroke-width="1.5" stroke-opacity="0.5"/>
+                    <polygon points="134,35 134,47 143,41" fill="#93c5fd" opacity="0.7"/>
+                    <polygon points="185,35 185,47 194,41" fill="#93c5fd" opacity="0.7"/>
+                </svg>`,
+            recent: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/5 opacity-75 pointer-events-none">
+                    <defs>
+                        <radialGradient id="clockGlow" cx="0.75" cy="0.5" r="0.65">
+                            <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.35"/>
+                            <stop offset="100%" stop-color="#0d1122" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+                    <rect width="220" height="150" fill="url(#clockGlow)"/>
+                    <circle cx="175" cy="75" r="68" fill="#131b33" stroke="#60a5fa" stroke-width="2" stroke-opacity="0.45"/>
+                    <circle cx="175" cy="75" r="56" fill="none" stroke="#93c5fd" stroke-width="1" stroke-dasharray="2 8"/>
+                    <line x1="175" y1="75" x2="145" y2="38" stroke="#93c5fd" stroke-width="3" stroke-linecap="round"/>
+                    <line x1="175" y1="75" x2="128" y2="95" stroke="#60a5fa" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>`,
+            favorites: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/4 opacity-85 pointer-events-none">
+                    <defs>
+                        <radialGradient id="nebula" cx="0.65" cy="0.45" r="0.65">
+                            <stop offset="0%" stop-color="#f3c86b" stop-opacity="0.65"/>
+                            <stop offset="35%" stop-color="#6366f1" stop-opacity="0.4"/>
+                            <stop offset="100%" stop-color="#0d1122" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+                    <rect width="220" height="150" fill="url(#nebula)"/>
+                    <circle cx="145" cy="65" r="4" fill="#fffbeb"/>
+                    <circle cx="110" cy="40" r="1.5" fill="#ffffff"/>
+                    <circle cx="180" cy="35" r="2" fill="#fde68a"/>
+                    <circle cx="170" cy="105" r="1.5" fill="#ffffff"/>
+                    <circle cx="120" cy="110" r="2" fill="#93c5fd"/>
+                </svg>`,
+            news: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/4 opacity-80 pointer-events-none">
+                    <defs>
+                        <radialGradient id="worldGlow" cx="0.7" cy="0.5" r="0.6">
+                            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35"/>
+                            <stop offset="100%" stop-color="#0d1122" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+                    <rect width="220" height="150" fill="url(#worldGlow)"/>
+                    <g fill="#60a5fa" opacity="0.65">
+                        <path d="M 95,45 Q 115,35 135,45 Q 145,65 125,80 Q 105,75 95,45 Z"/>
+                        <path d="M 145,40 Q 180,32 205,50 Q 200,85 170,92 Q 150,80 145,40 Z"/>
+                        <path d="M 120,88 Q 138,88 142,115 Q 128,128 118,108 Z"/>
+                    </g>
+                    <circle cx="130" cy="55" r="2" fill="#f3c86b"/>
+                    <circle cx="165" cy="52" r="2" fill="#f3c86b"/>
+                    <circle cx="182" cy="68" r="2" fill="#f3c86b"/>
+                </svg>`,
+            entertainment: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/4 opacity-80 pointer-events-none">
+                    <polygon points="140,0 90,150 175,150" fill="#60a5fa" opacity="0.14"/>
+                    <polygon points="185,0 135,150 220,150" fill="#a855f7" opacity="0.18"/>
+                    <ellipse cx="165" cy="135" rx="50" ry="12" fill="#38bdf8" opacity="0.25"/>
+                </svg>`,
+            kids: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/4 opacity-85 pointer-events-none">
+                    <!-- Плюшевый мишка и ракета -->
+                    <g transform="translate(115, 42)">
+                        <circle cx="22" cy="16" r="10" fill="#9c6644"/>
+                        <circle cx="54" cy="16" r="10" fill="#9c6644"/>
+                        <circle cx="38" cy="30" r="20" fill="#b08968"/>
+                        <ellipse cx="38" cy="68" rx="24" ry="26" fill="#9c6644"/>
+                        <circle cx="38" cy="34" r="8" fill="#e6ccb2"/>
+                        <circle cx="32" cy="27" r="2.2" fill="#1b1b1b"/>
+                        <circle cx="44" cy="27" r="2.2" fill="#1b1b1b"/>
+                    </g>
+                    <!-- Игрушечная ракета -->
+                    <g transform="translate(182, 58)">
+                        <path d="M 12,0 Q 24,22 22,55 L 2,55 Q 0,22 12,0 Z" fill="#e2e8f0"/>
+                        <path d="M 12,0 Q 18,12 19,18 L 5,18 Q 6,12 12,0 Z" fill="#ef4444"/>
+                        <circle cx="12" cy="32" r="5" fill="#38bdf8"/>
+                    </g>
+                </svg>`,
+            cinema: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/4 opacity-80 pointer-events-none">
+                    <polygon points="115,65 220,10 220,130" fill="#818cf8" opacity="0.18"/>
+                    <circle cx="115" cy="65" r="36" fill="#1e2642" stroke="#64748b" stroke-width="3"/>
+                    <circle cx="115" cy="65" r="10" fill="#0d1122"/>
+                    <circle cx="115" cy="44" r="6" fill="#0d1122"/>
+                    <circle cx="115" cy="86" r="6" fill="#0d1122"/>
+                    <circle cx="94" cy="65" r="6" fill="#0d1122"/>
+                    <circle cx="136" cy="65" r="6" fill="#0d1122"/>
+                    <path d="M 115,101 Q 155,112 215,92" fill="none" stroke="#94a3b8" stroke-width="10" stroke-dasharray="6 4"/>
+                </svg>`,
+            cognitive: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/4 opacity-80 pointer-events-none">
+                    <rect x="130" y="10" width="80" height="90" fill="#1e293b" opacity="0.6"/>
+                    <path d="M 85,125 Q 120,108 145,122 Q 170,108 205,125 L 205,142 Q 170,126 145,140 Q 120,126 85,142 Z" fill="#cbd5e1" opacity="0.75"/>
+                </svg>`,
+            music: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/4 opacity-85 pointer-events-none">
+                    <g fill="#38bdf8" opacity="0.35">
+                        <rect x="195" y="40" width="6" height="80" rx="2"/>
+                        <rect x="205" y="25" width="6" height="95" rx="2"/>
+                        <rect x="185" y="60" width="6" height="60" rx="2"/>
+                    </g>
+                    <path d="M 122,82 A 34,34 0 0 1 190,82" fill="none" stroke="#475569" stroke-width="7" stroke-linecap="round"/>
+                    <rect x="114" y="75" width="14" height="32" rx="7" fill="#1e293b" stroke="#60a5fa" stroke-width="1.5"/>
+                    <rect x="184" y="75" width="14" height="32" rx="7" fill="#1e293b" stroke="#60a5fa" stroke-width="1.5"/>
+                </svg>`,
+            uhd4k: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/4 opacity-85 pointer-events-none">
+                    <defs>
+                        <radialGradient id="uhdGlow" cx="0.72" cy="0.5" r="0.65">
+                            <stop offset="0%" stop-color="#f3c86b" stop-opacity="0.35"/>
+                            <stop offset="100%" stop-color="#0d1122" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+                    <rect width="220" height="150" fill="url(#uhdGlow)"/>
+                    <rect x="108" y="34" width="96" height="62" rx="8" fill="#17203d" stroke="#f3c86b" stroke-width="1.5" stroke-opacity="0.45"/>
+                    <text x="156" y="73" text-anchor="middle" fill="#f3c86b" font-size="26" font-weight="900" opacity="0.55">4K</text>
+                </svg>`,
+            idc_kinozal: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/4 opacity-85 pointer-events-none">
+                    <defs>
+                        <radialGradient id="kinozalGlow" cx="0.7" cy="0.5" r="0.65">
+                            <stop offset="0%" stop-color="#f3c86b" stop-opacity="0.28"/>
+                            <stop offset="100%" stop-color="#0d1122" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+                    <rect width="220" height="150" fill="url(#kinozalGlow)"/>
+                    <rect x="112" y="28" width="92" height="18" rx="3" fill="#253159" stroke="#94a3b8" stroke-width="1.2" opacity="0.65"/>
+                    <path d="M124,28 L134,46 M146,28 L156,46 M168,28 L178,46 M190,28 L200,46" stroke="#0d1122" stroke-width="4" opacity="0.75"/>
+                    <rect x="112" y="46" width="92" height="68" rx="4" fill="#151d36" stroke="#94a3b8" stroke-width="1.2" opacity="0.55"/>
+                    <polygon points="150,65 150,95 174,80" fill="#f3c86b" opacity="0.55"/>
+                </svg>`,
+            idc_kinozal_hd: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/4 opacity-85 pointer-events-none">
+                    <defs>
+                        <radialGradient id="kinozalHdGlow" cx="0.72" cy="0.5" r="0.65">
+                            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.34"/>
+                            <stop offset="100%" stop-color="#0d1122" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+                    <rect width="220" height="150" fill="url(#kinozalHdGlow)"/>
+                    <rect x="114" y="36" width="90" height="58" rx="8" fill="#162140" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.45"/>
+                    <text x="159" y="74" text-anchor="middle" fill="#7dd3fc" font-size="28" font-weight="900" opacity="0.55">HD</text>
+                </svg>`,
+            general: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/4 opacity-80 pointer-events-none">
+                    <defs>
+                        <radialGradient id="genGlow" cx="0.72" cy="0.5" r="0.65">
+                            <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.3"/>
+                            <stop offset="100%" stop-color="#0d1122" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+                    <rect width="220" height="150" fill="url(#genGlow)"/>
+                    <circle cx="165" cy="75" r="46" fill="none" stroke="#60a5fa" stroke-width="1.5" stroke-opacity="0.4"/>
+                    <ellipse cx="165" cy="75" rx="22" ry="46" fill="none" stroke="#93c5fd" stroke-width="1.2" stroke-opacity="0.35"/>
+                    <line x1="119" y1="75" x2="211" y2="75" stroke="#60a5fa" stroke-width="1.2" stroke-opacity="0.35"/>
+                </svg>`,
+            sport: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/4 opacity-85 pointer-events-none">
+                    <defs>
+                        <radialGradient id="sportGlow" cx="0.72" cy="0.5" r="0.65">
+                            <stop offset="0%" stop-color="#34d399" stop-opacity="0.28"/>
+                            <stop offset="100%" stop-color="#0d1122" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+                    <rect width="220" height="150" fill="url(#sportGlow)"/>
+                    <circle cx="168" cy="76" r="42" fill="#14233b" stroke="#6ee7b7" stroke-width="1.8" stroke-opacity="0.45"/>
+                    <polygon points="168,61 182,71 177,88 159,88 154,71" fill="none" stroke="#a7f3d0" stroke-width="1.5" opacity="0.65"/>
+                </svg>`,
+            hobby: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/4 opacity-80 pointer-events-none">
+                    <defs>
+                        <radialGradient id="hobbyGlow" cx="0.72" cy="0.5" r="0.65">
+                            <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.25"/>
+                            <stop offset="100%" stop-color="#0d1122" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+                    <rect width="220" height="150" fill="url(#hobbyGlow)"/>
+                    <path d="M138,108 L188,42" stroke="#94a3b8" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+                    <circle cx="188" cy="42" r="8" fill="none" stroke="#fbbf24" stroke-width="2" opacity="0.65"/>
+                    <circle cx="144" cy="96" r="6" fill="none" stroke="#94a3b8" stroke-width="2" opacity="0.5"/>
+                </svg>`,
+            panoramas: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/4 opacity-85 pointer-events-none">
+                    <defs>
+                        <radialGradient id="panoGlow" cx="0.7" cy="0.5" r="0.65">
+                            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32"/>
+                            <stop offset="100%" stop-color="#0d1122" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+                    <rect width="220" height="150" fill="url(#panoGlow)"/>
+                    <polygon points="95,135 142,68 182,135" fill="#1e3358" opacity="0.7"/>
+                    <polygon points="138,135 178,52 220,135" fill="#274270" opacity="0.75"/>
+                    <circle cx="176" cy="36" r="10" fill="#fde68a" opacity="0.45"/>
+                </svg>`,
+            radio: `
+                <svg viewBox="0 0 220 150" class="absolute right-0 bottom-0 h-full w-3/4 opacity-85 pointer-events-none">
+                    <defs>
+                        <radialGradient id="radioGlow" cx="0.72" cy="0.5" r="0.65">
+                            <stop offset="0%" stop-color="#a855f7" stop-opacity="0.35"/>
+                            <stop offset="100%" stop-color="#0d1122" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+                    <rect width="220" height="150" fill="url(#radioGlow)"/>
+                    <circle cx="166" cy="76" r="10" fill="#c084fc" opacity="0.5"/>
+                    <path d="M148,58 A25,25 0 0 0 148,94 M184,58 A25,25 0 0 1 184,94" fill="none" stroke="#c084fc" stroke-width="2.2" stroke-linecap="round" opacity="0.55"/>
+                    <path d="M136,46 A42,42 0 0 0 136,106 M196,46 A42,42 0 0 1 196,106" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+                </svg>`
+        };
+
+        /**
+         * ИКОНКИ КАТЕГОРИЙ В РАМКЕ СЛЕВА СВЕРХУ
+         */
+        const categoryIcons = {
+            recent: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 2"/></svg>`,
+            favorites: `<svg class="w-4 h-4 text-[#f3c86b]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 3h12l4 6-10 12L2 9l4-6z"/></svg>`,
+            news: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M11.5 3a17 17 0 000 18M12.5 3a17 17 0 010 18"/></svg>`,
+            entertainment: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>`,
+            kids: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>`,
+            cinema: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 8h4M3 16h4M17 8h4M17 16h4"/></svg>`,
+            cognitive: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6"/></svg>`,
+            music: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
+            uhd4k: `<svg class="w-4 h-4 text-[#f3c86b]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path stroke-linecap="round" d="M7 15V9m0 3h3m0-3v6m4-6v6m0-3l3-3m-3 3l3 3"/></svg>`,
+            all: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
+            sport: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a14.5 14.5 0 000 18M3 12h18"/></svg>`,
+            hobby: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>`,
+            panorama: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8"/><circle cx="8.5" cy="7.5" r="1.5"/></svg>`,
+            radio: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9m14.2 0c3.9 3.9 3.9 10.3 0 14.2M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5m8.4 0c2.3 2.3 2.3 6.1 0 8.5"/><circle cx="12" cy="12" r="2"/></svg>`
+        };
+
+        /**
+         * КАТЕГОРИИ ДЛЯ ПЛЕЙЛИСТОВ M3U И IDC
+         */
+        const playlistCategories = {
+            m3u: [
+                { id: 'all', title: 'Все каналы', art: categoryArtworks.all, icon: categoryIcons.all },
+                { id: 'recent', title: 'Недавно смотрели', art: categoryArtworks.recent, icon: categoryIcons.recent },
+                { id: 'favorites', title: 'Избранное', art: categoryArtworks.favorites, icon: categoryIcons.favorites, highlightCount: true },
+                { id: 'news', title: 'Информационные', art: categoryArtworks.news, icon: categoryIcons.news },
+                { id: 'entertainment', title: 'Развлекательные', art: categoryArtworks.entertainment, icon: categoryIcons.entertainment },
+                { id: 'kids', title: 'Детские', art: categoryArtworks.kids, icon: categoryIcons.kids },
+                { id: 'cinema', title: 'Киноканалы', art: categoryArtworks.cinema, icon: categoryIcons.cinema },
+                { id: 'cognitive', title: 'Познавательные', art: categoryArtworks.cognitive, icon: categoryIcons.cognitive },
+                { id: 'music', title: 'Музыка', art: categoryArtworks.music, icon: categoryIcons.music },
+                { id: 'uhd4k', title: '4к', art: categoryArtworks.uhd4k, icon: categoryIcons.uhd4k }
+            ],
+            idc: [
+                { id: 'all', title: 'Все каналы', art: categoryArtworks.all, icon: categoryIcons.all },
+                { id: 'recent', title: 'Недавно смотрели', art: categoryArtworks.recent, icon: categoryIcons.recent },
+                { id: 'favorites', title: 'Избранное', art: categoryArtworks.favorites, icon: categoryIcons.favorites, highlightCount: true },
+                { id: 'idc_kinozal', title: 'IDC кинозал', art: categoryArtworks.idc_kinozal, icon: categoryIcons.cinema },
+                { id: 'general', title: 'Общий', art: categoryArtworks.general, icon: categoryIcons.news },
+                { id: 'cognitive', title: 'Познавательный', art: categoryArtworks.cognitive, icon: categoryIcons.cognitive },
+                { id: 'sport', title: 'Спорт', art: categoryArtworks.sport, icon: categoryIcons.sport },
+                { id: 'cinema', title: 'Кино', art: categoryArtworks.cinema, icon: categoryIcons.cinema },
+                { id: 'entertainment', title: 'Развлекательный', art: categoryArtworks.entertainment, icon: categoryIcons.entertainment },
+                { id: 'hobby', title: 'Хобби', art: categoryArtworks.hobby, icon: categoryIcons.hobby },
+                { id: 'idc_kinozal_hd', title: 'IDC кинозал HD', art: categoryArtworks.idc_kinozal_hd, icon: categoryIcons.uhd4k },
+                { id: 'panoramas', title: 'Панорамы городов', art: categoryArtworks.panoramas, icon: categoryIcons.panorama },
+                { id: 'radio', title: 'Радио', art: categoryArtworks.radio, icon: categoryIcons.radio }
+            ]
+        };
+
+        /**
+         * БАЗА КАНАЛОВ (С ПОДДЕРЖКОЙ HD, АРХИВА И ПРИВЯЗКОЙ К ПЛЕЙЛИСТАМ)
+         */
+        const channelsDatabase = [
+            {
+                id: 'mir24',
+                playlist: 'm3u',
+                name: 'Мир 24',
+                logoTop: 'МИР',
+                logoBottom: '24',
+                logoBg: 'from-blue-600 to-indigo-800',
+                isHD: true,
+                hasArchive: true,
+                categories: ['recent', 'news'],
+                favorite: false,
+                currentShow: 'Главные события дня',
+                timeRange: '18:00 – 19:00',
+                startTime: '18:00',
+                endTime: '19:00',
+                progress: 48,
+                todayEpg: [
+                    { title: 'Главные события дня', time: '18:00 – 19:00', isNow: true, duration: 'В эфире' },
+                    { title: 'Вместе. Итоговая программа', time: '19:00 – 20:00', isNow: false, duration: '1 час' },
+                    { title: 'Мировое соглашение', time: '20:00 – 20:45', isNow: false, duration: '45 минут' }
+                ],
+                archiveEpg: [
+                    { title: 'Новости Содружества', time: 'Вчера • 16:00 – 16:30', duration: '30 минут' },
+                    { title: 'Специальный репортаж 4K', time: 'Сегодня • 17:00 – 18:00', duration: '1 час' }
+                ]
+            },
+            {
+                id: 'kosmo_mult',
+                playlist: 'm3u',
+                name: 'Космо-Мульт 4K',
+                logoTop: '4K',
+                logoBottom: 'UHD',
+                logoBg: 'from-indigo-500 to-purple-800',
+                isHD: true,
+                hasArchive: true,
+                categories: ['recent', 'kids', 'cinema', 'uhd4k'],
+                favorite: true,
+                currentShow: 'Тайна третьей планеты',
+                timeRange: '18:00 – 19:15',
+                startTime: '18:00',
+                endTime: '19:15',
+                progress: 66,
+                todayEpg: [
+                    { title: 'Тайна третьей планеты', time: '18:00 – 19:15', isNow: true, duration: 'В эфире' },
+                    { title: 'Вечерний выпуск программы', time: '19:00 – 19:45', isNow: false, duration: '45 минут' },
+                    { title: 'Ночной кинопоказ HD', time: '20:00 – 21:30', isNow: false, duration: '1 час 30 минут' }
+                ],
+                archiveEpg: [
+                    { title: 'Приключения Электроника (4K)', time: 'Вчера • 18:30 – 20:00', duration: '1 час 30 минут' },
+                    { title: 'Гостья из будущего', time: 'Сегодня • 16:30 – 18:00', duration: '1 час 30 минут' }
+                ]
+            },
+            {
+                id: 'karusel_magic',
+                playlist: 'm3u',
+                name: 'Карусель Волшебная',
+                logoTop: 'МУЛЬТ',
+                logoBottom: '0+',
+                logoBg: 'from-sky-600 to-blue-900',
+                isHD: false,
+                hasArchive: true,
+                categories: ['recent', 'kids'],
+                favorite: true,
+                currentShow: 'Смешарики: Новые приключения',
+                timeRange: '18:10 – 19:00',
+                startTime: '18:10',
+                endTime: '19:00',
+                progress: 72,
+                todayEpg: [
+                    { title: 'Смешарики: Новые приключения', time: '18:10 – 19:00', isNow: true, duration: 'В эфире' },
+                    { title: 'Спокойной ночи, малыши!', time: '19:00 – 19:20', isNow: false, duration: '20 минут' },
+                    { title: 'Фиксики: Большой секрет', time: '19:20 – 20:40', isNow: false, duration: '1 час 20 минут' }
+                ],
+                archiveEpg: [
+                    { title: 'Лунтик и его друзья', time: 'Сегодня • 17:00 – 18:10', duration: '1 час 10 минут' }
+                ]
+            },
+            {
+                id: 'kino_premiere',
+                playlist: 'm3u',
+                name: 'КиноПремьера 4K',
+                logoTop: 'КИНО',
+                logoBottom: '4K',
+                logoBg: 'from-amber-500 to-orange-700',
+                isHD: true,
+                hasArchive: false,
+                categories: ['cinema', 'entertainment', 'uhd4k'],
+                favorite: false,
+                currentShow: 'Интерстеллар (HDR10)',
+                timeRange: '17:30 – 20:15',
+                startTime: '17:30',
+                endTime: '20:15',
+                progress: 40,
+                todayEpg: [
+                    { title: 'Интерстеллар (HDR10)', time: '17:30 – 20:15', isNow: true, duration: 'В эфире' },
+                    { title: 'Начало (4K UHD)', time: '20:15 – 22:45', isNow: false, duration: '2 часа 30 минут' }
+                ],
+                archiveEpg: []
+            },
+            {
+                id: 'muz_tv_hd',
+                playlist: 'm3u',
+                name: 'Муз-ТВ Платина',
+                logoTop: 'МУЗ',
+                logoBottom: 'ТВ',
+                logoBg: 'from-fuchsia-600 to-purple-900',
+                isHD: true,
+                hasArchive: false,
+                categories: ['music', 'entertainment'],
+                favorite: false,
+                currentShow: 'Чарт Яндекс Музыки',
+                timeRange: '18:00 – 19:00',
+                startTime: '18:00',
+                endTime: '19:00',
+                progress: 55,
+                todayEpg: [
+                    { title: 'Чарт Яндекс Музыки', time: '18:00 – 19:00', isNow: true, duration: 'В эфире' }
+                ],
+                archiveEpg: []
+            },
+            {
+                id: 'discovery_cog',
+                playlist: 'm3u',
+                name: 'Наука и Мир',
+                logoTop: 'НАУКА',
+                logoBottom: '2.0',
+                logoBg: 'from-emerald-600 to-teal-900',
+                isHD: false,
+                hasArchive: true,
+                categories: ['cognitive', 'news'],
+                favorite: false,
+                currentShow: 'Тайны Вселенной: Чёрные дыры',
+                timeRange: '18:00 – 19:00',
+                startTime: '18:00',
+                endTime: '19:00',
+                progress: 30,
+                todayEpg: [
+                    { title: 'Тайны Вселенной: Чёрные дыры', time: '18:00 – 19:00', isNow: true, duration: 'В эфире' }
+                ],
+                archiveEpg: [
+                    { title: 'Как устроена Земля', time: 'Вчера • 19:00 – 20:00', duration: '1 час' }
+                ]
+            },
+            /* КАНАЛЫ ПЛЕЙЛИСТА IDC */
+            {
+                id: 'idc_pervy',
+                playlist: 'idc',
+                name: 'Первый Приднестровский',
+                logoTop: 'ПЕРВЫЙ',
+                logoBottom: 'ПМР',
+                logoBg: 'from-blue-600 to-sky-800',
+                isHD: true,
+                hasArchive: true,
+                categories: ['recent', 'general'],
+                favorite: true,
+                currentShow: 'КЭБ. Итоги дня',
+                timeRange: '18:00 – 18:45',
+                startTime: '18:00',
+                endTime: '18:45',
+                progress: 60,
+                todayEpg: [
+                    { title: 'КЭБ. Итоги дня', time: '18:00 – 18:45', isNow: true, duration: 'В эфире' },
+                    { title: 'Специальный разговор', time: '18:45 – 19:30', isNow: false, duration: '45 минут' }
+                ],
+                archiveEpg: [
+                    { title: 'Утренний эфир', time: 'Сегодня • 08:00 – 10:00', duration: '2 часа' }
+                ]
+            },
+            {
+                id: 'idc_kinozal_1',
+                playlist: 'idc',
+                name: 'IDC Кинозал Премьера',
+                logoTop: 'IDC',
+                logoBottom: 'КИНО',
+                logoBg: 'from-indigo-600 to-violet-900',
+                isHD: true,
+                hasArchive: true,
+                categories: ['recent', 'idc_kinozal', 'idc_kinozal_hd', 'cinema'],
+                favorite: true,
+                currentShow: 'Дюна: Пророчество',
+                timeRange: '17:30 – 19:40',
+                startTime: '17:30',
+                endTime: '19:40',
+                progress: 52,
+                todayEpg: [
+                    { title: 'Дюна: Пророчество', time: '17:30 – 19:40', isNow: true, duration: 'В эфире' },
+                    { title: 'Оппенгеймер', time: '19:40 – 22:30', isNow: false, duration: '2 часа 50 минут' }
+                ],
+                archiveEpg: [
+                    { title: 'Гладиатор 2', time: 'Вчера • 20:00 – 22:25', duration: '2 часа 25 минут' }
+                ]
+            },
+            {
+                id: 'idc_sport_1',
+                playlist: 'idc',
+                name: 'Матч! Футбол HD',
+                logoTop: 'МАТЧ',
+                logoBottom: 'ТВ',
+                logoBg: 'from-rose-600 to-red-900',
+                isHD: true,
+                hasArchive: true,
+                categories: ['sport', 'entertainment'],
+                favorite: false,
+                currentShow: 'Лига Чемпионов. Обзор тура',
+                timeRange: '18:00 – 19:30',
+                startTime: '18:00',
+                endTime: '19:30',
+                progress: 35,
+                todayEpg: [
+                    { title: 'Лига Чемпионов. Обзор тура', time: '18:00 – 19:30', isNow: true, duration: 'В эфире' }
+                ],
+                archiveEpg: [
+                    { title: 'Футбол. Прямая трансляция', time: 'Вчера • 22:00 – 00:00', duration: '2 часа' }
+                ]
+            },
+            {
+                id: 'idc_panorama_tiraspol',
+                playlist: 'idc',
+                name: 'Тирасполь • Площадь Суворова',
+                logoTop: 'LIVE',
+                logoBottom: 'CAM',
+                logoBg: 'from-cyan-600 to-blue-900',
+                isHD: true,
+                hasArchive: false,
+                categories: ['panoramas', 'cognitive'],
+                favorite: false,
+                currentShow: 'Прямая трансляция с камеры 24/7',
+                timeRange: '00:00 – 23:59',
+                startTime: '00:00',
+                endTime: '23:59',
+                progress: 42,
+                todayEpg: [
+                    { title: 'Прямая трансляция с камеры 24/7', time: '00:00 – 23:59', isNow: true, duration: 'В эфире' }
+                ],
+                archiveEpg: []
+            },
+            {
+                id: 'idc_hobby_fish',
+                playlist: 'idc',
+                name: 'Охота и Рыбалка',
+                logoTop: 'ХОББИ',
+                logoBottom: 'ТВ',
+                logoBg: 'from-lime-600 to-emerald-900',
+                isHD: false,
+                hasArchive: false,
+                categories: ['hobby'],
+                favorite: false,
+                currentShow: 'Рыбалка на Днестре',
+                timeRange: '18:00 – 19:00',
+                startTime: '18:00',
+                endTime: '19:00',
+                progress: 70,
+                todayEpg: [
+                    { title: 'Рыбалка на Днестре', time: '18:00 – 19:00', isNow: true, duration: 'В эфире' }
+                ],
+                archiveEpg: []
+            },
+            {
+                id: 'idc_radio_1',
+                playlist: 'idc',
+                name: 'Радио 1 ПМР',
+                logoTop: 'FM',
+                logoBottom: '104.0',
+                logoBg: 'from-violet-600 to-indigo-950',
+                isHD: false,
+                hasArchive: false,
+                categories: ['radio'],
+                favorite: false,
+                currentShow: 'Музыкальный марафон',
+                timeRange: '18:00 – 20:00',
+                startTime: '18:00',
+                endTime: '20:00',
+                progress: 50,
+                todayEpg: [
+                    { title: 'Музыкальный марафон', time: '18:00 – 20:00', isNow: true, duration: 'В эфире' }
+                ],
+                archiveEpg: []
+            }
+        ];
+
+        /**
+         * СОСТОЯНИЕ ПРИЛОЖЕНИЯ
+         */
+        let currentPlaylist = 'm3u'; // 'idc' | 'm3u'
+        let currentScreen = 'folders'; // 'folders' | 'channels' | 'player'
+        let activeCategory = playlistCategories.m3u[0];
+        let activeChannel = channelsDatabase[1];
+        let sidebarMode = 'today'; // 'today' | 'archive' | 'channels'
+        let isPaused = false;
+        let isFullscreen = false;
+        let loadingTimer = null;
+
+        function triggerStreamLoading(channel, program, isArchiveMode) {
+            const ring = document.getElementById('player-loading-ring');
+            const bar = document.getElementById('player-loading-bar');
+            const subtitle = document.getElementById('player-stream-subtitle');
+
+            clearTimeout(loadingTimer);
+            if (ring) ring.classList.remove('opacity-0');
+            if (bar) {
+                bar.classList.remove('opacity-0');
+                bar.classList.add('stream-shimmer');
+                bar.style.width = '50%';
+            }
+            if (subtitle) {
+                subtitle.textContent = isArchiveMode
+                    ? `Загрузка архива «${program.title}»...`
+                    : `Загрузка потока «${channel.name}»...`;
+            }
+
+            loadingTimer = setTimeout(() => {
+                if (ring) ring.classList.add('opacity-0');
+                if (bar) {
+                    bar.classList.remove('stream-shimmer');
+                    bar.style.width = '100%';
+                }
+                if (subtitle) {
+                    subtitle.textContent = isArchiveMode
+                        ? `Воспроизведение из архива • ${program.time}`
+                        : '4K Ultra HD • Поток активен';
+                }
+            }, 950);
+        }
+
+        function getChannelsForPlaylistAndCategory(playlist, catId) {
+            const plChannels = channelsDatabase.filter(ch => ch.playlist === playlist);
+            if (catId === 'all') return plChannels;
+            if (catId === 'favorites') return plChannels.filter(ch => ch.favorite);
+            return plChannels.filter(ch => ch.categories.includes(catId));
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toast._t);
+            toast._t = setTimeout(() => toast.classList.add('opacity-0'), 2200);
+        }
+
+        function focusFirst(selector) {
+            setTimeout(() => {
+                const el = document.querySelector(`${selector} .focusable`);
+                if (el) el.focus();
+            }, 40);
+        }
+
+        /**
+         * ЭКРАН 1: РЕНДЕР ПАПОК КАТЕГОРИЙ
+         */
+        function renderFolders() {
+            const grid = document.getElementById('folders-grid');
+            grid.innerHTML = '';
+
+            // Обновляем табы IDC / Плейлист M3U
+            document.querySelectorAll('.playlist-pill').forEach(btn => {
+                if (btn.dataset.playlist === currentPlaylist) {
+                    btn.className = 'focusable playlist-pill px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-[#f3c86b] text-[#141829] shadow transition';
+                } else {
+                    btn.className = 'focusable playlist-pill px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition';
+                }
+            });
+
+            const totalInPlaylist = channelsDatabase.filter(ch => ch.playlist === currentPlaylist).length;
+            document.getElementById('total-channels-badge').textContent = `${totalInPlaylist} ${getPluralChannels(totalInPlaylist)}`;
+
+            const cats = playlistCategories[currentPlaylist] || [];
+
+            cats.forEach(cat => {
+                const count = getChannelsForPlaylistAndCategory(currentPlaylist, cat.id).length;
+                const card = document.createElement('button');
+                card.className = 'focusable prime-card relative rounded-2xl p-5 flex flex-col justify-between text-left overflow-hidden h-36 md:h-40 cursor-pointer';
+                card.innerHTML = `
+                    ${cat.art}
+                    <!-- Иконка в рамке слева сверху -->
+                    <div class="relative z-10 w-9 h-9 rounded-xl bg-[#131931]/90 border border-white/15 flex items-center justify-center text-slate-200 shadow">
+                        ${cat.icon}
+                    </div>
+
+                    <!-- Название папки и счетчик каналов снизу -->
+                    <div class="relative z-10 mt-auto">
+                        <div class="text-lg sm:text-xl font-extrabold text-white tracking-tight leading-snug">
+                            ${cat.title}
+                        </div>
+                        <div class="text-xs sm:text-sm font-semibold mt-0.5 ${cat.highlightCount ? 'text-[#f3c86b]' : 'text-slate-400'}">
+                            ${count} ${getPluralChannels(count)}
+                        </div>
+                    </div>
+                `;
+                card.addEventListener('click', () => openCategory(cat));
+                grid.appendChild(card);
+            });
+        }
+
+        function getPluralChannels(n) {
+            if (n % 10 === 1 && n % 100 !== 11) return 'канал';
+            if ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)) return 'канала';
+            return 'каналов';
+        }
+
+        /**
+         * ЭКРАН 2: ОТКРЫТИЕ ПАПКИ И СПИСКА КАНАЛОВ
+         */
+        function openCategory(cat) {
+            activeCategory = cat;
+            currentScreen = 'channels';
+
+            const list = getChannelsForPlaylistAndCategory(currentPlaylist, cat.id);
+
+            document.getElementById('category-title-header').textContent = cat.title;
+            document.getElementById('category-channels-badge').textContent = `${list.length} ${getPluralChannels(list.length)}`;
+
+            const grid = document.getElementById('channels-grid');
+            grid.innerHTML = '';
+
+            if (list.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full py-16 text-center text-slate-400">
+                        <div class="text-lg font-bold text-white mb-1">В этой папке пока нет каналов</div>
+                        <div class="text-sm">Удерживайте кнопку ОК на любом канале, чтобы добавить его в «Избранное»</div>
+                    </div>
+                `;
+            }
+
+            list.forEach(ch => {
+                const card = document.createElement('button');
+                card.className = `focusable prime-card ${ch.favorite ? 'is-favorite' : ''} rounded-2xl p-5 flex flex-col justify-between text-left min-h-[9rem] cursor-pointer group`;
+                card.innerHTML = `
+                    <!-- Верхний ряд: иконка канала (с бейджем HD сверху справа) + название с переносом слов -->
+                    <div class="flex items-center space-x-3.5 w-full">
+                        <div class="relative w-11 h-11 rounded-xl bg-gradient-to-br ${ch.logoBg} border border-white/15 flex flex-col items-center justify-center text-white font-black text-xs leading-tight shrink-0 shadow">
+                            <span>${ch.logoTop}</span>
+                            <span class="text-[9px] font-bold opacity-85">${ch.logoBottom}</span>
+                            ${ch.isHD ? `
+                                <span class="absolute -top-1.5 -right-1.5 px-1 py-0.2 rounded bg-sky-400 text-[#0b1021] text-[8px] font-black leading-tight shadow">
+                                    HD
+                                </span>
+                            ` : ''}
+                        </div>
+                        <span class="text-base sm:text-lg font-extrabold text-white leading-snug line-clamp-2 break-words">${ch.name}</span>
+                    </div>
+
+                    <!-- Нижний ряд: иконка архива + название текущей передачи + градиентный прогресс-бар -->
+                    <div class="w-full mt-3">
+                        <div class="flex items-center space-x-1.5 text-xs sm:text-sm font-semibold text-slate-200 group-focus:text-[#f3c86b] mb-2 min-w-0">
+                            ${ch.hasArchive ? `
+                                <span class="text-[#f3c86b] shrink-0 flex items-center" title="Доступен архив передач">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                    </svg>
+                                </span>
+                            ` : ''}
+                            <span class="truncate">${ch.currentShow}</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                            <div class="h-full prime-progress-fill rounded-full" style="width: ${ch.progress}%"></div>
+                        </div>
+                    </div>
+                `;
+
+                // Обработка короткого нажатия (запуск) и удержания (в избранное)
+                let holdTimer = null;
+                let longPressed = false;
+
+                const toggleChannelFavorite = () => {
+                    ch.favorite = !ch.favorite;
+                    card.classList.toggle('is-favorite', ch.favorite);
+                    showToast(ch.favorite ? `★ «${ch.name}» добавлен в Избранное` : `«${ch.name}» убран из Избранного`);
+                    if (activeCategory.id === 'favorites') {
+                        openCategory(activeCategory);
+                    }
+                };
+
+                // Удержание мышью / тачем
+                card.addEventListener('pointerdown', (e) => {
+                    if (e.button !== 0 && e.pointerType === 'mouse') return;
+                    longPressed = false;
+                    holdTimer = setTimeout(() => {
+                        longPressed = true;
+                        toggleChannelFavorite();
+                    }, 550);
+                });
+
+                const cancelHold = () => clearTimeout(holdTimer);
+                card.addEventListener('pointerup', cancelHold);
+                card.addEventListener('pointerleave', cancelHold);
+
+                // Удержание Enter / ОК на пульте Android TV
+                card.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        if (e.repeat && !longPressed) {
+                            e.preventDefault();
+                            longPressed = true;
+                            toggleChannelFavorite();
+                        }
+                    }
+                });
+
+                card.addEventListener('keyup', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        if (longPressed) {
+                            e.preventDefault();
+                            longPressed = false;
+                        }
+                    }
+                });
+
+                card.addEventListener('click', (e) => {
+                    if (longPressed) {
+                        e.preventDefault();
+                        longPressed = false;
+                        return;
+                    }
+                    openPlayer(ch);
+                });
+
+                grid.appendChild(card);
+            });
+
+            document.getElementById('screen-folders').classList.add('hidden');
+            document.getElementById('screen-channels').classList.remove('hidden');
+            focusFirst('#channels-grid');
+        }
+
+        /**
+         * ЭКРАН 3: ПЛЕЕР С ПРОГРАММОЙ И АРХИВОМ
+         */
+        function openPlayer(channel) {
+            activeChannel = channel;
+            currentScreen = 'player';
+            sidebarMode = 'today';
+            isPaused = false;
+            isFullscreen = false;
+
+            syncPlayerMetadata(channel, channel.todayEpg[0], false);
+            renderSidebar();
+
+            document.getElementById('screen-channels').classList.add('hidden');
+            document.getElementById('screen-player').classList.remove('hidden');
+            triggerStreamLoading(channel, channel.todayEpg[0], false);
+            focusFirst('#sidebar-list');
+        }
+
+        function syncPlayerMetadata(channel, program, isArchiveMode) {
+            const sourcePill = document.getElementById('player-source-pill');
+            if (sourcePill) sourcePill.textContent = currentPlaylist.toUpperCase();
+            document.getElementById('player-channel-name').textContent = channel.name;
+            document.getElementById('player-program-name').textContent = program.title;
+            document.getElementById('player-time-range-top').textContent = channel.timeRange;
+            document.getElementById('player-time-start').textContent = channel.startTime;
+            document.getElementById('player-time-end').textContent = channel.endTime;
+
+            const logoBox = document.getElementById('player-channel-logo');
+            logoBox.className = `w-12 h-12 rounded-xl bg-gradient-to-br ${channel.logoBg} border border-white/15 flex flex-col items-center justify-center text-white font-black text-xs leading-tight shrink-0 shadow-lg`;
+            logoBox.innerHTML = `<span>${channel.logoTop}</span><span class="text-[9px] font-bold opacity-85">${channel.logoBottom}</span>`;
+
+            document.getElementById('player-seekbar-fill').style.width = `${channel.progress}%`;
+            document.getElementById('player-seekbar-thumb').style.left = `${channel.progress}%`;
+
+            const liveText = document.getElementById('player-live-pill-text');
+            if (liveText) {
+                if (isArchiveMode) {
+                    liveText.textContent = 'Архив';
+                    document.getElementById('player-stream-subtitle').textContent = `Воспроизведение из архива • ${program.time}`;
+                } else {
+                    liveText.textContent = 'Прямой эфир';
+                    document.getElementById('player-stream-subtitle').textContent = '4K Ultra HD • Прямая трансляция';
+                }
+            }
+        }
+
+        function renderSidebar() {
+            const tabToday = document.getElementById('tab-epg-today');
+            const tabArchive = document.getElementById('tab-epg-archive');
+
+            tabToday.className = `focusable py-4 text-sm font-bold border-b-2 transition ${sidebarMode === 'today' ? 'text-white border-[#f3c86b]' : 'text-slate-400 hover:text-white border-transparent'}`;
+            tabArchive.className = `focusable py-4 text-sm font-bold border-b-2 transition ${sidebarMode === 'archive' ? 'text-white border-[#f3c86b]' : 'text-slate-400 hover:text-white border-transparent'}`;
+
+            const list = document.getElementById('sidebar-list');
+            list.innerHTML = '';
+
+            // 1. Вкладка "Сегодня" (EPG)
+            if (sidebarMode === 'today') {
+                activeChannel.todayEpg.forEach(item => {
+                    const row = document.createElement('button');
+                    row.className = `focusable w-full px-6 py-4 flex items-center justify-between text-left transition cursor-pointer ${item.isNow ? 'bg-[#19213d]' : 'hover:bg-white/5'}`;
+                    row.innerHTML = `
+                        <div class="min-w-0 pr-3">
+                            <div class="text-sm sm:text-base font-bold text-white truncate">${item.title}</div>
+                            <div class="text-xs font-semibold mt-1 ${item.isNow ? 'text-[#f3c86b]' : 'text-slate-400'}">
+                                ${item.isNow ? `Сейчас идёт • ${item.time}` : `Сегодня • ${item.time}`}
+                            </div>
+                        </div>
+                        <span class="text-xs font-bold shrink-0 ${item.isNow ? 'text-[#f3c86b]' : 'text-slate-400'}">
+                            ${item.duration}
+                        </span>
+                    `;
+                    row.addEventListener('click', () => {
+                        if (item.isNow) {
+                            syncPlayerMetadata(activeChannel, item, false);
+                            triggerStreamLoading(activeChannel, item, false);
+                            showToast(`В эфире: ${item.title}`);
+                        } else {
+                            showToast(`Начало передачи «${item.title}» по расписанию`);
+                        }
+                    });
+                    list.appendChild(row);
+                });
+            }
+
+            // 2. Вкладка "Архив"
+            else if (sidebarMode === 'archive') {
+                if (!activeChannel.hasArchive || activeChannel.archiveEpg.length === 0) {
+                    list.innerHTML = `
+                        <div class="px-6 py-12 text-center text-slate-400 text-sm">
+                            Для канала «${activeChannel.name}» архив передач недоступен
+                        </div>
+                    `;
+                    return;
+                }
+                activeChannel.archiveEpg.forEach(item => {
+                    const row = document.createElement('button');
+                    row.className = 'focusable w-full px-6 py-4 flex items-center justify-between text-left hover:bg-white/5 transition cursor-pointer';
+                    row.innerHTML = `
+                        <div class="min-w-0 pr-3">
+                            <div class="text-sm sm:text-base font-bold text-white truncate">${item.title}</div>
+                            <div class="text-xs font-semibold text-slate-400 mt-1">${item.time}</div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full bg-[#f3c86b]/15 border border-[#f3c86b]/40 text-[#f3c86b] text-[11px] font-bold shrink-0">
+                            ▶ Архив
+                        </span>
+                    `;
+                    row.addEventListener('click', () => {
+                        syncPlayerMetadata(activeChannel, item, true);
+                        triggerStreamLoading(activeChannel, item, true);
+                        showToast(`Запущен архив: ${item.title}`);
+                    });
+                    list.appendChild(row);
+                });
+            }
+
+            // 3. Режим быстрого выбора каналов (по кнопке списка в плеере)
+            else if (sidebarMode === 'channels') {
+                const plChannels = channelsDatabase.filter(ch => ch.playlist === currentPlaylist);
+                plChannels.forEach(ch => {
+                    const isCurrent = ch.id === activeChannel.id;
+                    const row = document.createElement('button');
+                    row.className = `focusable w-full px-5 py-3.5 flex items-center justify-between text-left transition cursor-pointer ${isCurrent ? 'bg-[#19213d]' : 'hover:bg-white/5'}`;
+                    row.innerHTML = `
+                        <div class="flex items-center space-x-3 min-w-0 pr-2">
+                            <div class="w-9 h-9 rounded-lg bg-gradient-to-br ${ch.logoBg} flex flex-col items-center justify-center text-white font-black text-[10px] leading-none shrink-0">
+                                <span>${ch.logoTop}</span>
+                                <span class="text-[8px] opacity-80">${ch.logoBottom}</span>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-white truncate">${ch.name}</div>
+                                <div class="text-xs text-slate-400 truncate">${ch.currentShow}</div>
+                            </div>
+                        </div>
+                        ${isCurrent ? '<span class="text-xs font-bold text-[#f3c86b]">●</span>' : ''}
+                    `;
+                    row.addEventListener('click', () => {
+                        activeChannel = ch;
+                        sidebarMode = 'today';
+                        syncPlayerMetadata(ch, ch.todayEpg[0], false);
+                        renderSidebar();
+                        triggerStreamLoading(ch, ch.todayEpg[0], false);
+                        showToast(`Переключено: ${ch.name}`);
+                    });
+                    list.appendChild(row);
+                });
+            }
+        }
+
+        /**
+         * ОБРАБОТЧИКИ КНОПОК И ПУЛЬТА ANDROID TV
+         */
+        document.querySelectorAll('.playlist-pill').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentPlaylist = btn.dataset.playlist;
+                renderFolders();
+                showToast(`Активный плейлист: ${currentPlaylist === 'm3u' ? 'Плейлист M3U' : 'IDC'}`);
+            });
+        });
+
+        document.getElementById('btn-back-to-folders').addEventListener('click', () => {
+            document.getElementById('screen-channels').classList.add('hidden');
+            document.getElementById('screen-folders').classList.remove('hidden');
+            currentScreen = 'folders';
+            renderFolders();
+            focusFirst('#folders-grid');
+        });
+
+        document.getElementById('btn-player-back').addEventListener('click', () => {
+            if (isFullscreen) {
+                toggleFullscreen();
+                return;
+            }
+            document.getElementById('screen-player').classList.add('hidden');
+            openCategory(activeCategory);
+        });
+
+        document.getElementById('tab-epg-today').addEventListener('click', () => {
+            sidebarMode = 'today';
+            renderSidebar();
+        });
+
+        document.getElementById('tab-epg-archive').addEventListener('click', () => {
+            sidebarMode = 'archive';
+            renderSidebar();
+        });
+
+        document.getElementById('btn-toggle-channels-drawer').addEventListener('click', () => {
+            sidebarMode = sidebarMode === 'channels' ? 'today' : 'channels';
+            renderSidebar();
+            focusFirst('#sidebar-list');
+        });
+
+        document.getElementById('btn-play-pause').addEventListener('click', () => {
+            isPaused = !isPaused;
+            document.getElementById('icon-pause').classList.toggle('hidden', isPaused);
+            document.getElementById('icon-play').classList.toggle('hidden', !isPaused);
+            showToast(isPaused ? 'Пауза' : 'Воспроизведение');
+        });
+
+        document.getElementById('btn-restart-program').addEventListener('click', () => {
+            activeChannel.progress = 2;
+            document.getElementById('player-seekbar-fill').style.width = '2%';
+            document.getElementById('player-seekbar-thumb').style.left = '2%';
+            showToast('Передача запущена сначала');
+        });
+
+        document.getElementById('btn-rewind-15').addEventListener('click', () => {
+            activeChannel.progress = Math.max(0, activeChannel.progress - 5);
+            document.getElementById('player-seekbar-fill').style.width = `${activeChannel.progress}%`;
+            document.getElementById('player-seekbar-thumb').style.left = `${activeChannel.progress}%`;
+            showToast('Перемотка -15 сек');
+        });
+
+        document.getElementById('btn-forward-15').addEventListener('click', () => {
+            activeChannel.progress = Math.min(100, activeChannel.progress + 5);
+            document.getElementById('player-seekbar-fill').style.width = `${activeChannel.progress}%`;
+            document.getElementById('player-seekbar-thumb').style.left = `${activeChannel.progress}%`;
+            showToast('Перемотка +15 сек');
+        });
+
+        document.getElementById('btn-player-fav').addEventListener('click', () => {
+            activeChannel.favorite = !activeChannel.favorite;
+            showToast(activeChannel.favorite ? `♥ «${activeChannel.name}» в избранном` : `Убрано из избранного`);
+        });
+
+        function toggleFullscreen() {
+            const mainArea = document.getElementById('player-main-area');
+            const sidebar = document.getElementById('player-sidebar');
+            const expandIcon = document.getElementById('preview-fs-expand-icon');
+            const collapseIcon = document.getElementById('preview-fs-collapse-icon');
+
+            isFullscreen = !isFullscreen;
+            if (isFullscreen) {
+                sidebar.classList.add('hidden');
+                mainArea.classList.remove('md:w-[68%]');
+                mainArea.classList.add('w-full');
+                if (expandIcon) expandIcon.classList.add('hidden');
+                if (collapseIcon) collapseIcon.classList.remove('hidden');
+                showToast('Полноэкранный режим');
+            } else {
+                sidebar.classList.remove('hidden');
+                mainArea.classList.remove('w-full');
+                mainArea.classList.add('md:w-[68%]');
+                if (expandIcon) expandIcon.classList.remove('hidden');
+                if (collapseIcon) collapseIcon.classList.add('hidden');
+            }
+        }
+
+        document.getElementById('btn-fullscreen').addEventListener('click', toggleFullscreen);
+        const previewFsBtn = document.getElementById('player-preview-stage');
+        const playerMainArea = document.getElementById('player-main-area');
+        previewFsBtn.addEventListener('click', toggleFullscreen);
+        playerMainArea.addEventListener('mouseenter', () => previewFsBtn.classList.remove('opacity-0'));
+        playerMainArea.addEventListener('mouseleave', () => {
+            if (document.activeElement !== previewFsBtn) {
+                previewFsBtn.classList.add('opacity-0');
+            }
+        });
+        previewFsBtn.addEventListener('blur', () => {
+            if (!playerMainArea.matches(':hover')) {
+                previewFsBtn.classList.add('opacity-0');
+            }
+        });
+
+        // Навигация стрелками с пульта Android TV
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' || e.key === 'Backspace') {
+                e.preventDefault();
+                if (currentScreen === 'player') {
+                    document.getElementById('btn-player-back').click();
+                } else if (currentScreen === 'channels') {
+                    document.getElementById('btn-back-to-folders').click();
+                }
+                return;
+            }
+
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                const container = document.getElementById(`screen-${currentScreen}`);
+                const items = Array.from(container.querySelectorAll('.focusable')).filter(el => el.offsetParent !== null);
+                const current = document.activeElement;
+
+                if (!items.includes(current)) {
+                    if (items.length) items[0].focus();
+                    return;
+                }
+
+                e.preventDefault();
+                const r1 = current.getBoundingClientRect();
+                const cx = r1.left + r1.width / 2;
+                const cy = r1.top + r1.height / 2;
+
+                let best = null;
+                let minScore = Infinity;
+
+                items.forEach(cand => {
+                    if (cand === current) return;
+                    const r2 = cand.getBoundingClientRect();
+                    const dx = (r2.left + r2.width / 2) - cx;
+                    const dy = (r2.top + r2.height / 2) - cy;
+
+                    let ok = false;
+                    if (e.key === 'ArrowRight' && dx > 12) ok = true;
+                    if (e.key === 'ArrowLeft' && dx < -12) ok = true;
+                    if (e.key === 'ArrowDown' && dy > 12) ok = true;
+                    if (e.key === 'ArrowUp' && dy < -12) ok = true;
+
+                    if (ok) {
+                        const mainAxis = (e.key === 'ArrowLeft' || e.key === 'ArrowRight') ? Math.abs(dx) : Math.abs(dy);
+                        const crossAxis = (e.key === 'ArrowLeft' || e.key === 'ArrowRight') ? Math.abs(dy) : Math.abs(dx);
+                        const score = mainAxis + crossAxis * 2.5;
+                        if (score < minScore) {
+                            minScore = score;
+                            best = cand;
+                        }
+                    }
+                });
+
+                if (best) {
+                    best.focus();
+                    best.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }
+        });
+
+        // Обновление часов на баннере и в плеере в реальном времени
+        function updateClocks() {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const timeStr = `${hh}:${mm}`;
+
+            const bannerClock = document.getElementById('banner-clock');
+            const playerClock = document.getElementById('player-clock');
+            if (bannerClock) bannerClock.textContent = timeStr;
+            if (playerClock) playerClock.textContent = timeStr;
+        }
+
+        // Старт приложения
+        window.onload = () => {
+            updateClocks();
+            setInterval(updateClocks, 15000);
+            renderFolders();
+            focusFirst('#folders-grid');
+        };
+    </script>
+</body>
+</html>
